@@ -4,10 +4,17 @@ import 'package:mqtt_client/mqtt_server_client.dart';
 class MqttService {
   final MqttServerClient client;
   final String broker = "broker.hivemq.com";
-  final String topic = "home/chandru/light";
+  String _userName = "chandru"; // Default
 
   MqttService(String clientIdentifier)
       : client = MqttServerClient("broker.hivemq.com", clientIdentifier);
+
+  void setUserName(String name) {
+    _userName = name.toLowerCase().replaceAll(' ', '_');
+  }
+
+  String get lightTopic => "home/$_userName/light";
+  String get statusTopic => "home/$_userName/status";
 
   Future<bool> connect({
     Function? onConnected,
@@ -24,7 +31,7 @@ class MqttService {
     client.onConnected = () {
       if (onConnected != null) onConnected();
       // Auto-subscribe to status topic upon connection
-      client.subscribe("home/chandru/status", MqttQos.atLeastOnce);
+      client.subscribe(statusTopic, MqttQos.atLeastOnce);
     };
 
     final connMess = MqttConnectMessage()
@@ -57,7 +64,7 @@ class MqttService {
   void publish(String message) {
     final builder = MqttClientPayloadBuilder();
     builder.addString(message);
-    client.publishMessage(topic, MqttQos.atMostOnce, builder.payload!);
+    client.publishMessage(lightTopic, MqttQos.atMostOnce, builder.payload!);
   }
 
   void subscribe(String topic) {

@@ -56,7 +56,7 @@ class DeviceCard extends StatelessWidget {
                       child: Switch(
                         value: isOn,
                         onChanged: (_) => onToggle(),
-                        activeColor: Colors.white,
+                        activeThumbColor: Colors.white,
                         activeTrackColor: Colors.grey[800],
                         inactiveThumbColor: Colors.grey[400],
                         inactiveTrackColor: Colors.grey[200],
