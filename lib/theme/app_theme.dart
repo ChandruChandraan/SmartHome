@@ -16,8 +16,7 @@ class AppTheme {
       colorScheme: ColorScheme.fromSeed(
         seedColor: Colors.black,
         primary: primaryColor,
-        surface: cardColor,
-        background: backgroundColor,
+        surface: backgroundColor,
       ),
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
