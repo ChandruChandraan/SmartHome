@@ -201,16 +201,16 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 60),
                   _buildTextField(
                     controller: _wifiNameController,
-                    label: 'SmartHome Username',
-                    hint: 'Enter your username',
+                    label: 'Hub Username',
+                    hint: 'Username set in config portal',
                     icon: Icons.person_outline_rounded,
                   ),
                   const SizedBox(height: 24),
                   _buildTextField(
                     controller: _passwordController,
-                    label: 'SmartHome Password',
-                    hint: 'Enter your password',
-                    icon: Icons.lock_outline_rounded,
+                    label: 'WiFi Password',
+                    hint: 'Your WiFi network password',
+                    icon: Icons.wifi_password_rounded,
                     isPassword: true,
                     isObscured: _isObscured,
                     onToggleObscure: () =>
@@ -256,10 +256,37 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                     ),
                   ),
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 16),
+                  // Helper note: aligns with ESP32 config portal setup
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF5F5F5),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline_rounded, size: 16, color: Colors.black26),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Use the username from the SmartHome Config Portal and your WiFi network password.',
+                            style: TextStyle(
+                              color: Colors.black38,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
                   const Center(
                     child: Text(
-                      'SECURE END-TO-END ENCRYPTION',
+                      'SECURED · ESP32 SMARTHOME HUB',
                       style: TextStyle(
                         color: Colors.black12,
                         fontSize: 10,
@@ -431,12 +458,13 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   void _startWatchdog() {
     _heartbeatTimer?.cancel();
-    _heartbeatTimer = Timer(const Duration(seconds: 10), () {
+    // ESP32 publishes heartbeat every 5 s → allow 3 missed beats (15 s)
+    _heartbeatTimer = Timer(const Duration(seconds: 15), () {
       if (mounted) {
         setState(() => isDeviceOnline = false);
         NotificationService.showNotification(
           title: 'Device Offline',
-          body: 'Your SmartHub connection timed out.',
+          body: 'Your SmartHub has not responded in 15 seconds.',
         );
       }
     });
@@ -475,19 +503,22 @@ class _DashboardScreenState extends State<DashboardScreen>
           final topic = data['topic']!;
           final message = data['message']!;
 
-          // Status heartbeat
+          // ─── Status heartbeat / LWT offline ───
           if (topic == _mqttService.statusTopic) {
-            final online = message.toLowerCase() == 'online';
+            final normalized = message.trim().toLowerCase();
+            final online = normalized == 'online';
             setState(() => isDeviceOnline = online);
             if (online) {
-              _startWatchdog();
+              _startWatchdog(); // reset 15 s watchdog on every heartbeat
             } else {
+              // 'offline' = ESP32 LWT or graceful shutdown
               _heartbeatTimer?.cancel();
             }
             return;
           }
 
-          // Feedback from ESP32: home/user/pin/X  (NOT /set)
+          // ─── Pin feedback from ESP32: home/<user>/pin/<pin> (no /set) ───
+          // The ESP32 echoes back the state after executing the command.
           if (topic.startsWith(_mqttService.pinTopicPrefix) &&
               !topic.endsWith('/set')) {
             final pinStr = topic.replaceFirst(_mqttService.pinTopicPrefix, '');
@@ -495,7 +526,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             if (pin != null) {
               final idx = assignedDevices.indexWhere((d) => d.pin == pin);
               if (idx != -1) {
-                final newState = (message == 'ON');
+                final newState = (message.trim().toUpperCase() == 'ON');
                 if (assignedDevices[idx].isOn != newState) {
                   setState(() => assignedDevices[idx].isOn = newState);
                   _savePinState(pin, newState);
